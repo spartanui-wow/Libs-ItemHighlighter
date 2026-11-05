@@ -147,8 +147,21 @@ local function BetterBagsCategoryFilter(data)
 		return nil
 	end
 
-	-- Get item link
-	local itemLink = C_Container.GetContainerItemLink(data.bagid, data.slotid)
+	if not data or not data.itemInfo then
+		return nil
+	end
+
+	-- Vendor and other non-bag records carry an item link but no bag coordinates
+	local bagID, slotID = data.bagid, data.slotid
+	local itemLink = data.itemInfo.itemLink
+	if not itemLink and bagID and slotID then
+		itemLink = C_Container.GetContainerItemLink(bagID, slotID)
+	end
+	if not itemLink and data.itemInfo.itemID then
+		-- BetterBags caches our answer per item ID, so a record whose link has not loaded
+		-- yet must still resolve or the item stays uncategorized everywhere
+		itemLink = 'item:' .. data.itemInfo.itemID
+	end
 	if not itemLink then
 		return nil
 	end
@@ -156,8 +169,8 @@ local function BetterBagsCategoryFilter(data)
 	-- Convert to our format
 	local itemDetails = {
 		itemLink = itemLink,
-		bagID = data.bagid,
-		slotID = data.slotid,
+		bagID = bagID,
+		slotID = slotID,
 	}
 
 	-- Get category from enhanced CheckItem function
@@ -224,7 +237,7 @@ local function HookBetterBagsItemButtons()
 			hooksecurefunc(ItemFrame.itemProto, 'SetItemFromData', function(self, ctx, data)
 				if self and data and (addon.DB.ShowGlow or addon.DB.ShowIndicator) then
 					-- Get itemLink from container if not provided in data
-					local itemLink = data.itemLink
+					local itemLink = data.itemLink or (data.itemInfo and data.itemInfo.itemLink)
 					if not itemLink and data.bagid and data.slotid then
 						itemLink = C_Container.GetContainerItemLink(data.bagid, data.slotid)
 					end
